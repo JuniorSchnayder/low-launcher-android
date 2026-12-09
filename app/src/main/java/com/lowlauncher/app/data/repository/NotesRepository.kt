@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,11 +21,7 @@ class NotesRepository(private val context: Context) {
     private val _notesMapFlow = MutableStateFlow<Map<String, DayNote>>(emptyMap())
     val notesMapFlow: Flow<Map<String, DayNote>> = _notesMapFlow.asStateFlow()
 
-    init {
-        loadAllNotes()
-    }
-
-    private fun loadAllNotes() {
+    suspend fun loadAllNotes() = withContext(Dispatchers.IO) {
         val files = notesDir.listFiles { file -> file.extension == "json" } ?: emptyArray()
         val map = mutableMapOf<String, DayNote>()
         files.forEach { file ->
@@ -66,19 +63,15 @@ class NotesRepository(private val context: Context) {
         _notesMapFlow.value = map
     }
 
-    suspend fun getNote(dateIso: String): DayNote = withContext(Dispatchers.IO) {
-        _notesMapFlow.value[dateIso] ?: DayNote(dateIso = dateIso)
-    }
-
     suspend fun saveNote(note: DayNote) = withContext(Dispatchers.IO) {
         val file = File(notesDir, "${note.dateIso}.json")
         if (!note.hasContent) {
             if (file.exists()) {
                 file.delete()
             }
-            val current = _notesMapFlow.value.toMutableMap()
-            current.remove(note.dateIso)
-            _notesMapFlow.value = current
+            _notesMapFlow.update { current ->
+                current - note.dateIso
+            }
             return@withContext
         }
 
@@ -98,8 +91,8 @@ class NotesRepository(private val context: Context) {
         }
 
         file.writeText(json.toString())
-        val current = _notesMapFlow.value.toMutableMap()
-        current[note.dateIso] = note
-        _notesMapFlow.value = current
+        _notesMapFlow.update { current ->
+            current + (note.dateIso to note)
+        }
     }
 }

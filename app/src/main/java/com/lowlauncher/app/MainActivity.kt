@@ -1,8 +1,8 @@
 package com.lowlauncher.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -29,15 +29,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by homeViewModel.uiState.collectAsState()
 
-            // Handle back press intentionally: home screen cannot exit
-            BackHandler(enabled = state.isDrawerOpen || state.isSettingsOpen || state.pendingFrictionApp != null) {
-                when {
-                    state.pendingFrictionApp != null -> homeViewModel.dismissFrictionDialog()
-                    state.isDrawerOpen -> homeViewModel.closeDrawer()
-                    state.isSettingsOpen -> homeViewModel.closeSettings()
-                }
-            }
-
             val bgAlpha = if (state.enableWallpaper) (state.wallpaperDimPercent / 100f) else 1f
             val backgroundColor = PureBlack.copy(alpha = bgAlpha)
 
@@ -55,9 +46,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Pressing the system Home button closes overlays and returns to the main Home page
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            homeViewModel.resetToHome()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
-        // Refresh usage stats each time the user returns to the launcher
+        // Refresh installed apps and usage stats each time the user returns to the launcher
+        homeViewModel.refreshApps()
         homeViewModel.refreshUsageStats()
     }
 }

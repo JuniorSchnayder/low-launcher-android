@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,7 +78,9 @@ fun MonthCalendarScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Transparent)
-            .padding(top = 36.dp, bottom = 24.dp)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = 8.dp, bottom = 26.dp)
     ) {
         // 1. HEADER: Chevron Left | Pill Capsule "OUTUBRO 2026" | Chevron Right
         Row(

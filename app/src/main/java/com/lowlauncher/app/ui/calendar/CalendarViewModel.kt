@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.lowlauncher.app.data.model.DayNote
 import com.lowlauncher.app.data.model.DayTask
 import com.lowlauncher.app.data.repository.NotesRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,19 +34,31 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 
     private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+    private var saveContentJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            repository.loadAllNotes()
+        }
+
         repository.notesMapFlow.onEach { map ->
             val currentDateIso = _uiState.value.selectedDate.format(dateFormatter)
             val note = map[currentDateIso] ?: DayNote(dateIso = currentDateIso)
+            // Avoid overwriting in-flight typing for the currently edited date
+            val isTyping = saveContentJob?.isActive == true
             _uiState.value = _uiState.value.copy(
                 notesMap = map,
-                currentDayNote = note
+                currentDayNote = if (isTyping && _uiState.value.currentDayNote.dateIso == currentDateIso) {
+                    _uiState.value.currentDayNote
+                } else {
+                    note
+                }
             )
         }.launchIn(viewModelScope)
     }
 
     fun selectDate(date: LocalDate) {
+        flushPendingNoteSave()
         val dateIso = date.format(dateFormatter)
         val note = _uiState.value.notesMap[dateIso] ?: DayNote(dateIso = dateIso)
         _uiState.value = _uiState.value.copy(
@@ -79,8 +93,20 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     fun updateNoteContent(newContent: String) {
         val current = _uiState.value.currentDayNote.copy(content = newContent)
         _uiState.value = _uiState.value.copy(currentDayNote = current)
-        viewModelScope.launch {
+        saveContentJob?.cancel()
+        saveContentJob = viewModelScope.launch {
+            delay(400L)
             repository.saveNote(current)
+        }
+    }
+
+    private fun flushPendingNoteSave() {
+        if (saveContentJob?.isActive == true) {
+            saveContentJob?.cancel()
+            val pending = _uiState.value.currentDayNote
+            viewModelScope.launch {
+                repository.saveNote(pending)
+            }
         }
     }
 

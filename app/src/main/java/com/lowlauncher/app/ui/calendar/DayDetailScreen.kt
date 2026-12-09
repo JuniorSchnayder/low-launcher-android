@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lowlauncher.app.data.usage.DailyScreenTime
 import com.lowlauncher.app.ui.theme.DarkSurface
 import com.lowlauncher.app.ui.theme.DarkSurfaceElevated
 import com.lowlauncher.app.ui.theme.PureBlack
@@ -57,6 +61,7 @@ import java.util.Locale
 @Composable
 fun DayDetailScreen(
     viewModel: CalendarViewModel,
+    usageHistoryByDate: Map<String, DailyScreenTime> = emptyMap(),
     onNavigateBackToMonth: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -65,6 +70,8 @@ fun DayDetailScreen(
     val dayOfWeekName = state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE", localePt))
         .replaceFirstChar { it.uppercase() }
     val fullDateString = state.selectedDate.format(DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", localePt))
+    val selectedDateIso = state.selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+    val dayUsage = usageHistoryByDate[selectedDateIso]
 
     var newTaskText by remember { mutableStateOf("") }
 
@@ -72,7 +79,10 @@ fun DayDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Transparent)
-            .padding(horizontal = 24.dp, vertical = 44.dp)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         // Top Bar: Back to month button + Previous/Next day navigation
         Row(
@@ -133,6 +143,15 @@ fun DayDetailScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = SubtleGray
         )
+
+        if (dayUsage != null && dayUsage.totalMinutes > 0) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "⏳ ${dayUsage.formattedDuration} de tela neste dia",
+                style = MaterialTheme.typography.labelSmall,
+                color = SubtleGray
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
